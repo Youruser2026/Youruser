@@ -1,0 +1,1269 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Palmetto Infusion · Calendar Sorter</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Lato:wght@300;400;700&family=Playfair+Display:wght@600&display=swap" rel="stylesheet">
+<style>
+:root {
+  --green: #2d6a4f;
+  --green2: #40916c;
+  --green3: #74c69d;
+  --leaf: #b7e4c7;
+  --cream: #f8f5ef;
+  --sand: #ede8df;
+  --bark: #8b6635;
+  --text: #1a2e1f;
+  --muted: #6b7b6e;
+  --border: #c8d8cc;
+  --white: #ffffff;
+  --danger: #c0392b;
+  --warn: #e67e22;
+  --info: #2980b9;
+  --purple: #8e44ad;
+  --radius: 10px;
+  --radius-lg: 18px;
+  --shadow: 0 2px 16px rgba(45,106,79,0.10);
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: 'Lato', sans-serif; background: var(--cream); color: var(--text); min-height: 100vh; }
+
+/* ── HEADER ── */
+header {
+  background: var(--green);
+  padding: 0 40px;
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  height: 68px;
+  position: sticky;
+  top: 0;
+  z-index: 100;
+  box-shadow: 0 2px 12px rgba(0,0,0,0.18);
+}
+.logo-wrap { display: flex; align-items: center; gap: 12px; }
+.palmetto-icon { width: 42px; height: 42px; flex-shrink: 0; }
+header h1 { font-family: 'Playfair Display', serif; font-size: 20px; font-weight: 600; color: #fff; letter-spacing: -0.2px; line-height: 1.2; }
+header h1 span { display: block; font-family: 'Lato', sans-serif; font-size: 11px; font-weight: 300; letter-spacing: 2px; text-transform: uppercase; color: var(--leaf); margin-top: 1px; }
+.header-badge { margin-left: auto; font-size: 11px; color: var(--leaf); background: rgba(255,255,255,0.10); padding: 4px 12px; border-radius: 20px; border: 1px solid rgba(183,228,199,0.3); letter-spacing: 0.5px; }
+
+/* ── TABS ── */
+.tab-bar {
+  background: var(--white);
+  border-bottom: 2px solid var(--border);
+  display: flex;
+  gap: 0;
+  padding: 0 40px;
+  position: sticky;
+  top: 68px;
+  z-index: 99;
+  box-shadow: 0 2px 8px rgba(0,0,0,0.06);
+}
+.tab-btn {
+  padding: 14px 24px;
+  font-family: 'Lato', sans-serif;
+  font-size: 13px;
+  font-weight: 700;
+  color: var(--muted);
+  background: none;
+  border: none;
+  border-bottom: 3px solid transparent;
+  cursor: pointer;
+  transition: all 0.2s;
+  letter-spacing: 0.3px;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  margin-bottom: -2px;
+}
+.tab-btn:hover { color: var(--green2); }
+.tab-btn.active { color: var(--green); border-bottom-color: var(--green); }
+.tab-content { display: none; }
+.tab-content.active { display: block; }
+
+.container { max-width: 1160px; margin: 0 auto; padding: 40px 24px; }
+
+/* ── DROP ZONE ── */
+.drop-zone {
+  border: 2px dashed var(--border);
+  border-radius: var(--radius-lg);
+  padding: 64px 40px;
+  text-align: center;
+  cursor: pointer;
+  transition: all 0.2s;
+  background: var(--white);
+  box-shadow: var(--shadow);
+  position: relative;
+  overflow: hidden;
+}
+.drop-zone::before {
+  content: '';
+  position: absolute;
+  bottom: -30px; right: -30px;
+  width: 120px; height: 120px;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 120'%3E%3Cpath d='M50 100 Q30 70 10 50 Q35 55 50 40 Q65 55 90 50 Q70 70 50 100Z' fill='%232d6a4f' opacity='0.06'/%3E%3Cpath d='M50 100 Q40 60 50 20 Q60 60 50 100Z' fill='%232d6a4f' opacity='0.05'/%3E%3C/svg%3E") no-repeat center/contain;
+  pointer-events: none;
+}
+.drop-zone:hover, .drop-zone.drag-over { border-color: var(--green2); background: rgba(116,198,157,0.05); }
+.drop-zone .icon { font-size: 52px; margin-bottom: 16px; }
+.drop-zone h2 { font-family: 'Playfair Display', serif; font-size: 22px; font-weight: 600; margin-bottom: 8px; color: var(--green); }
+.drop-zone p { color: var(--muted); font-size: 14px; max-width: 420px; margin: 0 auto; }
+.drop-zone input[type=file] { display: none; }
+
+/* ── BUTTONS ── */
+.btn {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: var(--green);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius);
+  padding: 11px 22px;
+  font-family: 'Lato', sans-serif;
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: 0.3px;
+  transition: background 0.15s, transform 0.1s, box-shadow 0.15s;
+  box-shadow: 0 2px 8px rgba(45,106,79,0.18);
+}
+.btn:hover { background: var(--green2); box-shadow: 0 4px 14px rgba(45,106,79,0.25); }
+.btn:active { transform: scale(0.98); }
+.btn.secondary { background: var(--white); color: var(--green); border: 1.5px solid var(--border); box-shadow: none; }
+.btn.secondary:hover { background: var(--sand); border-color: var(--green3); }
+.btn.danger { background: var(--danger); box-shadow: none; }
+.btn.danger:hover { background: #a93226; }
+.btn.success { background: var(--green2); }
+.btn.warn { background: var(--warn); }
+.btn.info { background: var(--info); }
+.btn.purple { background: var(--purple); }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn.sm { padding: 7px 14px; font-size: 12px; }
+
+/* ── CARD ── */
+.card { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 26px 28px; margin-bottom: 20px; box-shadow: var(--shadow); }
+.card-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 20px; }
+.card-header h3 { font-family: 'Playfair Display', serif; font-size: 16px; font-weight: 600; color: var(--green); }
+
+/* ── STATS ── */
+.summary-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 14px; margin-bottom: 22px; }
+.stat-card { background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); padding: 18px 14px; text-align: center; box-shadow: var(--shadow); position: relative; overflow: hidden; }
+.stat-card::after { content: ''; position: absolute; bottom: 0; left: 0; right: 0; height: 3px; background: linear-gradient(90deg, var(--green), var(--green3)); border-radius: 0 0 var(--radius) var(--radius); }
+.stat-card .num { font-size: 30px; font-weight: 700; color: var(--green); }
+.stat-card .lbl { font-size: 11px; color: var(--muted); margin-top: 4px; letter-spacing: 0.3px; }
+
+/* ── CLINIC GRID ── */
+.clinic-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 12px; }
+.clinic-item {
+  display: flex; flex-direction: column;
+  background: var(--white);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  padding: 14px 16px;
+  cursor: pointer;
+  transition: all 0.15s;
+  user-select: none;
+  position: relative;
+  overflow: hidden;
+  min-height: 88px;
+}
+.clinic-item:hover { border-color: var(--green2); box-shadow: 0 3px 12px rgba(45,106,79,0.12); }
+.clinic-item.selected { border-color: var(--green); background: rgba(116,198,157,0.07); }
+.clinic-row { display: flex; align-items: center; gap: 10px; }
+.clinic-item input[type=checkbox] { accent-color: var(--green); width: 16px; height: 16px; flex-shrink: 0; cursor: pointer; }
+.clinic-item label { font-size: 13px; font-weight: 700; cursor: pointer; flex: 1; color: var(--text); line-height: 1.3; }
+.clinic-item .count { font-size: 11px; color: var(--white); background: var(--green); padding: 2px 8px; border-radius: 20px; font-weight: 700; flex-shrink: 0; }
+.clinic-item .city-tag { font-size: 10px; color: var(--muted); margin-top: 5px; padding-left: 26px; letter-spacing: 0.3px; }
+.clinic-item .delete-clinic-btn { position: absolute; top: 6px; right: 6px; background: none; border: none; color: #ccc; cursor: pointer; font-size: 14px; padding: 2px 4px; border-radius: 4px; line-height: 1; }
+.clinic-item .delete-clinic-btn:hover { color: var(--danger); background: rgba(192,57,43,0.08); }
+
+/* ── DATE ROW ── */
+.date-row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 16px; }
+.date-row label { font-size: 13px; color: var(--muted); font-weight: 700; }
+.date-row input[type=date] { background: var(--sand); border: 1.5px solid var(--border); border-radius: var(--radius); color: var(--text); padding: 8px 12px; font-family: 'Lato', sans-serif; font-size: 13px; }
+.date-row input[type=date]:focus { outline: none; border-color: var(--green2); }
+.options-row { display: flex; gap: 18px; flex-wrap: wrap; align-items: center; margin-bottom: 16px; }
+.check-opt { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; color: var(--text); }
+.check-opt input { accent-color: var(--green); width: 15px; height: 15px; }
+.action-bar { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; padding: 22px 0 0; border-top: 1px solid var(--border); }
+
+/* ── FILE INFO ── */
+.file-info { display: none; align-items: center; gap: 14px; background: var(--white); border: 1px solid var(--border); border-radius: var(--radius); padding: 14px 20px; margin-bottom: 20px; box-shadow: var(--shadow); }
+.file-info.visible { display: flex; }
+.file-info .file-icon { font-size: 26px; }
+.file-info .file-name { font-size: 14px; font-weight: 700; }
+.file-info .file-meta { font-size: 12px; color: var(--muted); margin-top: 2px; }
+.file-info .remove-btn { margin-left: auto; background: none; border: none; color: var(--muted); cursor: pointer; font-size: 20px; padding: 4px 6px; }
+.file-info .remove-btn:hover { color: var(--danger); }
+
+/* ── PROGRESS ── */
+.progress-area { display: none; background: var(--white); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 30px; margin-bottom: 20px; text-align: center; box-shadow: var(--shadow); }
+.progress-area.visible { display: block; }
+.progress-bar-outer { height: 7px; background: var(--sand); border-radius: 4px; margin: 16px 0; overflow: hidden; }
+.progress-bar-inner { height: 100%; background: linear-gradient(90deg, var(--green), var(--green3)); border-radius: 4px; transition: width 0.3s; width: 0%; }
+.progress-status { font-size: 13px; color: var(--muted); font-family: monospace; }
+
+/* ── MANAGE CLINICS MODAL ── */
+.modal-overlay { display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.45); z-index: 200; align-items: center; justify-content: center; }
+.modal-overlay.visible { display: flex; }
+.modal { background: var(--white); border-radius: var(--radius-lg); padding: 32px; width: 520px; max-width: 95vw; max-height: 80vh; overflow-y: auto; box-shadow: 0 8px 40px rgba(0,0,0,0.2); }
+.modal h2 { font-family: 'Playfair Display', serif; font-size: 20px; color: var(--green); margin-bottom: 6px; }
+.modal .subtitle { font-size: 13px; color: var(--muted); margin-bottom: 24px; }
+.modal-section { margin-bottom: 24px; }
+.modal-section h4 { font-size: 13px; font-weight: 700; color: var(--green); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 12px; }
+.form-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 12px; }
+.form-group { display: flex; flex-direction: column; gap: 5px; flex: 1; min-width: 120px; }
+.form-group label { font-size: 12px; color: var(--muted); font-weight: 700; }
+.form-group input, .form-group select {
+  background: var(--sand);
+  border: 1.5px solid var(--border);
+  border-radius: var(--radius);
+  padding: 9px 12px;
+  font-family: 'Lato', sans-serif;
+  font-size: 13px;
+  color: var(--text);
+}
+.form-group input:focus, .form-group select:focus { outline: none; border-color: var(--green2); }
+.manage-clinic-list { display: flex; flex-direction: column; gap: 8px; max-height: 260px; overflow-y: auto; }
+.manage-clinic-row { display: flex; align-items: center; gap: 10px; padding: 10px 12px; background: var(--sand); border-radius: var(--radius); border: 1px solid var(--border); }
+.manage-clinic-row .mcr-label { font-weight: 700; font-size: 13px; flex: 1; }
+.manage-clinic-row .mcr-city { font-size: 11px; color: var(--muted); }
+.manage-clinic-row .mcr-full { font-size: 11px; color: var(--muted); font-style: italic; }
+.manage-clinic-row button { background: none; border: none; cursor: pointer; color: var(--muted); padding: 4px; border-radius: 4px; }
+.manage-clinic-row button:hover { color: var(--danger); background: rgba(192,57,43,0.08); }
+.modal-footer { display: flex; justify-content: flex-end; gap: 10px; padding-top: 16px; border-top: 1px solid var(--border); }
+
+/* ── OUTSTANDING TAB ── */
+.category-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 12px; margin-bottom: 20px; }
+.cat-card {
+  display: flex; align-items: center; gap: 12px;
+  padding: 16px 18px;
+  background: var(--white);
+  border: 2px solid var(--border);
+  border-radius: var(--radius);
+  cursor: pointer;
+  transition: all 0.15s;
+  user-select: none;
+}
+.cat-card:hover { border-color: var(--green2); box-shadow: 0 3px 12px rgba(45,106,79,0.12); }
+.cat-card.selected { border-color: var(--green); background: rgba(116,198,157,0.07); }
+.cat-card input[type=checkbox] { accent-color: var(--green); width: 16px; height: 16px; flex-shrink: 0; }
+.cat-card .cat-info { flex: 1; }
+.cat-card .cat-name { font-weight: 700; font-size: 13px; }
+.cat-card .cat-count { font-size: 11px; color: var(--muted); margin-top: 2px; }
+.cat-card .cat-dot { width: 10px; height: 10px; border-radius: 50%; flex-shrink: 0; }
+
+.cat-color-auth { background: #e74c3c; }
+.cat-color-payer { background: #3498db; }
+.cat-color-verif { background: #27ae60; }
+.cat-color-ref { background: #9b59b6; }
+.cat-color-other { background: #95a5a6; }
+
+/* date range info box */
+.date-info-box {
+  background: rgba(116,198,157,0.12);
+  border: 1.5px solid var(--green3);
+  border-radius: var(--radius);
+  padding: 12px 16px;
+  font-size: 13px;
+  color: var(--green);
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* ── TOAST ── */
+.toast { position: fixed; bottom: 28px; right: 28px; background: var(--white); border: 1.5px solid var(--border); border-radius: var(--radius); padding: 13px 22px; font-size: 13px; z-index: 999; display: none; box-shadow: 0 4px 20px rgba(0,0,0,0.12); animation: slideUp 0.2s ease; }
+.toast.visible { display: flex; align-items: center; gap: 10px; }
+.toast.ok { border-color: var(--green2); color: var(--green); }
+.toast.err { border-color: var(--danger); color: var(--danger); }
+@keyframes slideUp { from { transform: translateY(10px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+
+/* ── CONFIG PANEL ── */
+.config-panel { display: none; }
+.config-panel.visible { display: block; }
+
+.out-config-panel { display: none; }
+.out-config-panel.visible { display: block; }
+
+@media (max-width: 600px) {
+  .container { padding: 20px 14px; }
+  header { padding: 14px 16px; height: auto; min-height: 60px; }
+  .clinic-grid { grid-template-columns: 1fr 1fr; }
+  header h1 { font-size: 16px; }
+  .tab-bar { padding: 0 14px; }
+  .tab-btn { padding: 12px 14px; font-size: 12px; }
+}
+</style>
+</head>
+<body>
+
+<!-- ═══ HEADER ═══ -->
+<header>
+  <div class="logo-wrap">
+    <svg class="palmetto-icon" viewBox="0 0 80 100" xmlns="http://www.w3.org/2000/svg">
+      <path d="M40 85 Q10 52 2 28 Q28 36 40 18" fill="none" stroke="#b7e4c7" stroke-width="3" stroke-linecap="round"/>
+      <path d="M40 85 Q70 52 78 28 Q52 36 40 18" fill="none" stroke="#b7e4c7" stroke-width="3" stroke-linecap="round"/>
+      <path d="M40 85 Q16 58 6 38 Q30 44 40 18 Q50 44 74 38 Q64 58 40 85Z" fill="#74c69d" opacity="0.35"/>
+      <path d="M40 18 Q38 52 40 85 Q42 52 40 18Z" fill="#b7e4c7" stroke="#74c69d" stroke-width="1.5"/>
+      <circle cx="40" cy="17" r="4" fill="#b7e4c7"/>
+      <path d="M40 42 Q25 35 15 30 Q30 39 40 28" fill="#b7e4c7" opacity="0.5"/>
+      <path d="M40 42 Q55 35 65 30 Q50 39 40 28" fill="#b7e4c7" opacity="0.5"/>
+    </svg>
+    <h1>Palmetto Infusion <span>Calendar Appointment Sorter</span></h1>
+  </div>
+  <div class="header-badge">xlsx processor v2</div>
+</header>
+
+<!-- ═══ TABS ═══ -->
+<div class="tab-bar">
+  <button class="tab-btn active" onclick="switchTab('calendar')">📅 Calendar Sorter</button>
+  <button class="tab-btn" onclick="switchTab('outstanding')">📋 Outstanding Appointments</button>
+  <button class="tab-btn" onclick="switchTab('manage')">⚙️ Manage Clinics</button>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     TAB 1: CALENDAR SORTER
+════════════════════════════════════════════════ -->
+<div class="tab-content active" id="tab-calendar">
+<div class="container">
+  <!-- Drop Zone -->
+  <div class="drop-zone" id="dropZone">
+    <div class="icon">📂</div>
+    <h2>Drop your Excel file here</h2>
+    <p>Click to browse — supports .xlsx files exported from your scheduling system</p>
+    <br>
+    <button class="btn" onclick="document.getElementById('fileInput').click()">📁 Choose File</button>
+    <input type="file" id="fileInput" accept=".xlsx,.xls">
+  </div>
+
+  <!-- File Info -->
+  <div class="file-info" id="fileInfo">
+    <span class="file-icon">📊</span>
+    <div>
+      <div class="file-name" id="fileNameDisplay">—</div>
+      <div class="file-meta" id="fileMetaDisplay">—</div>
+    </div>
+    <button class="remove-btn" onclick="resetFile()" title="Remove file">✕</button>
+  </div>
+
+  <!-- Config Panel -->
+  <div class="config-panel" id="configPanel">
+    <div class="summary-grid" id="summaryGrid"></div>
+
+    <!-- Clinics Selector -->
+    <div class="card">
+      <div class="card-header">
+        <h3>📍 Select clinics to export</h3>
+        <div style="display:flex;gap:8px">
+          <button class="btn secondary sm" onclick="toggleAll(true)">Select All</button>
+          <button class="btn secondary sm" onclick="toggleAll(false)">Deselect All</button>
+        </div>
+      </div>
+      <div class="clinic-grid" id="clinicGrid"></div>
+    </div>
+
+    <!-- Options -->
+    <div class="card">
+      <div class="card-header"><h3>⚙️ Export options</h3></div>
+      <div class="date-row">
+        <label>Date range:</label>
+        <input type="date" id="dateFrom">
+        <span style="color:var(--muted);font-size:13px">to</span>
+        <input type="date" id="dateTo">
+        <button class="btn secondary sm" onclick="clearDates()">Clear</button>
+      </div>
+      <div class="options-row">
+        <label class="check-opt"><input type="checkbox" id="optSameDay" checked> Create SAME DAY sheet (today's appointments)</label>
+        <label class="check-opt"><input type="checkbox" id="optRemoveYes" checked> Only show unconfirmed (No) in Column D</label>
+        <label class="check-opt"><input type="checkbox" id="optSortByLocation" checked> Sort rows by location then date/time</label>
+      </div>
+      <div class="action-bar">
+        <button class="btn success" id="processBtn" onclick="processFile()">⚡ Generate Sorted Excel</button>
+        <button class="btn secondary" onclick="resetFile()">Reset</button>
+        <span id="selCount" style="font-size:13px;color:var(--muted);margin-left:8px"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-area" id="progressArea">
+    <div id="progressTitle" style="font-family:'Playfair Display',serif;font-size:16px;font-weight:600;color:var(--green);margin-bottom:6px">Processing…</div>
+    <div class="progress-bar-outer"><div class="progress-bar-inner" id="progressBar"></div></div>
+    <div class="progress-status" id="progressStatus">Reading file…</div>
+  </div>
+</div>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     TAB 2: OUTSTANDING APPOINTMENTS
+════════════════════════════════════════════════ -->
+<div class="tab-content" id="tab-outstanding">
+<div class="container">
+  <!-- Drop Zone -->
+  <div class="drop-zone" id="outDropZone">
+    <div class="icon">📋</div>
+    <h2>Drop your Outstanding Appointments file</h2>
+    <p>Upload your outstanding appointments .xlsx file to filter and sort by category</p>
+    <br>
+    <button class="btn purple" onclick="document.getElementById('outFileInput').click()">📁 Choose File</button>
+    <input type="file" id="outFileInput" accept=".xlsx,.xls">
+  </div>
+
+  <!-- File Info -->
+  <div class="file-info" id="outFileInfo">
+    <span class="file-icon">📋</span>
+    <div>
+      <div class="file-name" id="outFileNameDisplay">—</div>
+      <div class="file-meta" id="outFileMetaDisplay">—</div>
+    </div>
+    <button class="remove-btn" onclick="resetOutFile()" title="Remove file">✕</button>
+  </div>
+
+  <!-- Config Panel -->
+  <div class="out-config-panel" id="outConfigPanel">
+    <!-- Stats -->
+    <div class="summary-grid" id="outSummaryGrid"></div>
+
+    <!-- Category Selector -->
+    <div class="card">
+      <div class="card-header">
+        <h3>🏷️ Select categories to export</h3>
+        <div style="display:flex;gap:8px">
+          <button class="btn secondary sm" onclick="toggleAllCats(true)">Select All</button>
+          <button class="btn secondary sm" onclick="toggleAllCats(false)">Deselect All</button>
+        </div>
+      </div>
+      <div class="category-grid" id="categoryGrid"></div>
+    </div>
+
+    <!-- Clinic Filter for Outstanding -->
+    <div class="card">
+      <div class="card-header">
+        <h3>📍 Filter by clinic (optional)</h3>
+        <div style="display:flex;gap:8px">
+          <button class="btn secondary sm" onclick="toggleAllOutClinics(true)">Select All</button>
+          <button class="btn secondary sm" onclick="toggleAllOutClinics(false)">Deselect All</button>
+        </div>
+      </div>
+      <div class="clinic-grid" id="outClinicGrid"></div>
+    </div>
+
+    <!-- Options -->
+    <div class="card">
+      <div class="card-header"><h3>⚙️ Export options</h3></div>
+
+      <div class="date-info-box" id="outDateInfoBox">
+        📅 <span id="outDateRangeLabel">Generating for 5 days starting today…</span>
+      </div>
+
+      <div class="date-row">
+        <label>Override date range (optional):</label>
+        <input type="date" id="outDateFrom">
+        <span style="color:var(--muted);font-size:13px">to</span>
+        <input type="date" id="outDateTo">
+        <button class="btn secondary sm" onclick="clearOutDates()">Use 5-day auto</button>
+      </div>
+
+      <div class="options-row">
+        <label class="check-opt"><input type="checkbox" id="outOptOneSheetPerCat" checked> One sheet per category</label>
+        <label class="check-opt"><input type="checkbox" id="outOptSortByDate" checked> Sort by appointment date then location</label>
+        <label class="check-opt"><input type="checkbox" id="outOptSummarySheet" checked> Include summary sheet</label>
+      </div>
+
+      <div class="action-bar">
+        <button class="btn purple" id="outProcessBtn" onclick="processOutstandingFile()">⚡ Generate Outstanding Report</button>
+        <button class="btn secondary" onclick="resetOutFile()">Reset</button>
+        <span id="outSelCount" style="font-size:13px;color:var(--muted);margin-left:8px"></span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Progress -->
+  <div class="progress-area" id="outProgressArea">
+    <div id="outProgressTitle" style="font-family:'Playfair Display',serif;font-size:16px;font-weight:600;color:var(--purple);margin-bottom:6px">Processing…</div>
+    <div class="progress-bar-outer"><div class="progress-bar-inner" id="outProgressBar" style="background:linear-gradient(90deg,#8e44ad,#a569bd)"></div></div>
+    <div class="progress-status" id="outProgressStatus">Reading file…</div>
+  </div>
+</div>
+</div>
+
+<!-- ════════════════════════════════════════════════
+     TAB 3: MANAGE CLINICS
+════════════════════════════════════════════════ -->
+<div class="tab-content" id="tab-manage">
+<div class="container">
+  <div class="card">
+    <div class="card-header">
+      <h3>➕ Add New Clinic Branch</h3>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Short Label (display name)*</label>
+        <input type="text" id="newClinicLabel" placeholder="e.g. Greenville" maxlength="30">
+      </div>
+      <div class="form-group">
+        <label>City, State*</label>
+        <input type="text" id="newClinicCity" placeholder="e.g. Greenville, SC" maxlength="40">
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group" style="flex:2">
+        <label>Full Location Name (as it appears in Excel)*</label>
+        <input type="text" id="newClinicFull" placeholder="e.g. Palmetto Infusion Greenville" maxlength="80">
+      </div>
+    </div>
+    <div style="margin-top: 4px; padding: 10px 14px; background: var(--sand); border-radius: var(--radius); font-size: 12px; color: var(--muted); margin-bottom: 16px;">
+      💡 The <strong>Full Location Name</strong> must match exactly what appears in the <em>Appointments Location Name</em> column of your Excel file. You can add multiple full names for one label (e.g. Raleigh has two locations).
+    </div>
+    <div class="form-row" id="extraNamesContainer"></div>
+    <div style="display:flex;gap:10px;margin-bottom:16px">
+      <button class="btn secondary sm" onclick="addExtraName()">+ Add another full name for this label</button>
+    </div>
+    <button class="btn" onclick="addNewClinic()">➕ Add Clinic</button>
+  </div>
+
+  <div class="card">
+    <div class="card-header">
+      <h3>📍 Current Clinic Branches</h3>
+      <span style="font-size:12px;color:var(--muted)" id="clinicCountLabel"></span>
+    </div>
+    <div class="manage-clinic-list" id="manageClinicsTable"></div>
+    <div style="margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--border); display:flex; gap:10px; flex-wrap:wrap;">
+      <button class="btn secondary sm" onclick="exportClinicConfig()">💾 Export clinic config (JSON)</button>
+      <button class="btn secondary sm" onclick="document.getElementById('importClinicInput').click()">📥 Import clinic config (JSON)</button>
+      <input type="file" id="importClinicInput" accept=".json" style="display:none" onchange="importClinicConfig(this)">
+    </div>
+  </div>
+</div>
+</div>
+
+<!-- ═══ TOAST ═══ -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ════════════════════════════════════════════════
+// CLINIC MAP — persisted in localStorage
+// ════════════════════════════════════════════════
+const DEFAULT_CLINIC_MAP = {
+  'Aiken':        { city: 'Aiken, SC',          locs: ['Palmetto Infusion Aiken'] },
+  'Charlotte':    { city: 'Charlotte, NC',        locs: ['Palmetto Infusion Charlotte'] },
+  'Concord':      { city: 'Concord, NC',          locs: ['Palmetto Infusion Concord'] },
+  'East Columbia':{ city: 'Columbia, SC',         locs: ['Palmetto Infusion East Columbia'] },
+  'Eastern NC':   { city: 'Greenville, NC',       locs: ['Palmetto Infusion Eastern NC - Greenville'] },
+  'Gastonia':     { city: 'Gastonia, NC',         locs: ['Palmetto Infusion Gastonia'] },
+  'Hickory':      { city: 'Hickory, NC',          locs: ['Palmetto Infusion Hickory'] },
+  'Mt Pleasant':  { city: 'Mt. Pleasant, SC',     locs: ['Palmetto Infusion Mount Pleasant'] },
+  'Pawleys Is.':  { city: 'Pawleys Island, SC',   locs: ['Palmetto Infusion Pawleys Island'] },
+  'Raleigh':      { city: 'Raleigh, NC',          locs: ['Palmetto Infusion Raleigh', 'Palmetto Infusion North Raleigh'] },
+  'Rock Hill':    { city: 'Rock Hill, SC',        locs: ['Palmetto Infusion Rock Hill'] },
+  'Summerville':  { city: 'Summerville, SC',      locs: ['Palmetto Infusion Summerville'] },
+  'Sumter':       { city: 'Sumter, SC',           locs: ['Palmetto Infusion Sumter'] },
+  'Supply':       { city: 'Supply, NC',           locs: ['Palmetto Infusion Supply'] },
+  'West Ashley':  { city: 'Charleston, SC',       locs: ['Palmetto Infusion West Ashley'] },
+  'West Columbia':{ city: 'West Columbia, SC',    locs: ['Palmetto Infusion West Columbia'] },
+  'Wilmington':   { city: 'Wilmington, NC',       locs: ['Palmetto Infusion Wilmington'] },
+};
+
+function loadClinicMap() {
+  try {
+    const saved = localStorage.getItem('palmetto_clinics');
+    if (saved) return JSON.parse(saved);
+  } catch(e) {}
+  return JSON.parse(JSON.stringify(DEFAULT_CLINIC_MAP));
+}
+function saveClinicMap() {
+  localStorage.setItem('palmetto_clinics', JSON.stringify(CLINIC_MAP));
+}
+
+let CLINIC_MAP = loadClinicMap();
+
+function getAllowedFull() {
+  const s = new Set();
+  Object.values(CLINIC_MAP).forEach(v => v.locs.forEach(l => s.add(l)));
+  return s;
+}
+
+// ════════════════════════════════════════════════
+// TAB SWITCHING
+// ════════════════════════════════════════════════
+function switchTab(name) {
+  document.querySelectorAll('.tab-btn').forEach((b,i) => {
+    const tabs = ['calendar','outstanding','manage'];
+    b.classList.toggle('active', tabs[i] === name);
+  });
+  document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  if (name === 'manage') renderManageClinicList();
+}
+
+// ════════════════════════════════════════════════
+// CALENDAR SORTER — original logic (updated)
+// ════════════════════════════════════════════════
+let rawData = [], fileObj = null, clinicCounts = {}, todayStr = '', selectedClinics = new Set(Object.keys(CLINIC_MAP));
+
+todayStr = new Date().toISOString().slice(0,10);
+
+const dropZone = document.getElementById('dropZone');
+dropZone.addEventListener('dragover', e => { e.preventDefault(); dropZone.classList.add('drag-over'); });
+dropZone.addEventListener('dragleave', () => dropZone.classList.remove('drag-over'));
+dropZone.addEventListener('drop', e => { e.preventDefault(); dropZone.classList.remove('drag-over'); const f=e.dataTransfer.files[0]; if(f) loadFile(f); });
+dropZone.addEventListener('click', () => document.getElementById('fileInput').click());
+document.getElementById('fileInput').addEventListener('change', e => { if(e.target.files[0]) loadFile(e.target.files[0]); });
+
+function parseDateFromFilename(name) {
+  let m = name.match(/^(\d{2})(\d{2})(\d{4})/);
+  if (m) { const [,mm,dd,yyyy]=m; const d=new Date(`${yyyy}-${mm}-${dd}`); if(!isNaN(d)) return `${yyyy}-${mm}-${dd}`; }
+  m = name.match(/(\d{4})(\d{2})(\d{2})/);
+  if (m) { const [,yyyy,mm,dd]=m; const d=new Date(`${yyyy}-${mm}-${dd}`); if(!isNaN(d)) return `${yyyy}-${mm}-${dd}`; }
+  m = name.match(/(\d{4}-\d{2}-\d{2})/);
+  if (m) return m[1];
+  return null;
+}
+
+function loadFile(f) {
+  fileObj = f;
+  const detected = parseDateFromFilename(f.name);
+  todayStr = detected || new Date().toISOString().slice(0,10);
+  const reader = new FileReader();
+  reader.onload = evt => {
+    try {
+      const wb = XLSX.read(evt.target.result, { type:'array', cellDates:true });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      rawData = XLSX.utils.sheet_to_json(ws, { defval:'' });
+      buildConfig(f, detected);
+    } catch(e) { showToast('❌ Could not read file: '+e.message,'err'); }
+  };
+  reader.readAsArrayBuffer(f);
+}
+
+function buildConfig(f, detectedDate) {
+  const ALLOWED_FULL = getAllowedFull();
+  clinicCounts = {};
+  Object.keys(CLINIC_MAP).forEach(k => clinicCounts[k]=0);
+  let totalAllowed=0, sameDay=0;
+  rawData.forEach(row => {
+    const loc = row['Appointments Location Name']||'';
+    if (!ALLOWED_FULL.has(loc)) return;
+    totalAllowed++;
+    Object.entries(CLINIC_MAP).forEach(([label,v]) => { if(v.locs.includes(loc)) clinicCounts[label]++; });
+    const d = getDateStr(row['Appointments End Date']);
+    if (d===todayStr) sameDay++;
+  });
+
+  document.getElementById('summaryGrid').innerHTML = `
+    <div class="stat-card"><div class="num">${rawData.length}</div><div class="lbl">Total rows loaded</div></div>
+    <div class="stat-card"><div class="num">${totalAllowed}</div><div class="lbl">Matching clinics</div></div>
+    <div class="stat-card"><div class="num">${sameDay}</div><div class="lbl">Same-day appts</div></div>
+    <div class="stat-card"><div class="num">${Object.keys(CLINIC_MAP).length}</div><div class="lbl">Clinic locations</div></div>
+  `;
+
+  selectedClinics = new Set(Object.keys(CLINIC_MAP));
+  const grid = document.getElementById('clinicGrid');
+  grid.innerHTML = '';
+  Object.keys(CLINIC_MAP).forEach(label => {
+    const cnt = clinicCounts[label]||0;
+    const city = CLINIC_MAP[label].city||'';
+    const div = document.createElement('div');
+    div.className = 'clinic-item selected';
+    div.dataset.label = label;
+    div.innerHTML = `
+      <div class="clinic-row">
+        <input type="checkbox" id="chk_${label}" checked onchange="toggleClinic('${label}')">
+        <label for="chk_${label}">${label}</label>
+        <span class="count">${cnt}</span>
+      </div>
+      <div class="city-tag">📍 ${city}</div>
+    `;
+    div.addEventListener('click', e => { if(e.target.tagName!=='INPUT') document.getElementById('chk_'+label).click(); });
+    grid.appendChild(div);
+  });
+
+  document.getElementById('fileNameDisplay').textContent = f.name;
+  const dateLabel = detectedDate ? ` · Same-day: ${detectedDate}` : '';
+  document.getElementById('fileMetaDisplay').textContent = (f.size/1024).toFixed(1)+' KB · '+rawData.length+' rows'+dateLabel;
+  document.getElementById('fileInfo').classList.add('visible');
+  document.getElementById('dropZone').style.display = 'none';
+  document.getElementById('configPanel').classList.add('visible');
+  updateSelCount();
+}
+
+function getDateStr(val) {
+  if (!val) return '';
+  if (val instanceof Date) return val.toISOString().slice(0,10);
+  if (typeof val==='number') { const d=XLSX.SSF.parse_date_code(val); return `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`; }
+  if (typeof val==='string') return val.slice(0,10);
+  return '';
+}
+
+function toggleClinic(label) {
+  const chk = document.getElementById('chk_'+label);
+  const item = document.querySelector(`.clinic-item[data-label="${label}"]`);
+  if (chk.checked) { selectedClinics.add(label); item.classList.add('selected'); }
+  else { selectedClinics.delete(label); item.classList.remove('selected'); }
+  updateSelCount();
+}
+
+function toggleAll(state) {
+  Object.keys(CLINIC_MAP).forEach(label => {
+    const chk = document.getElementById('chk_'+label);
+    if (chk) { chk.checked = state; toggleClinic(label); }
+  });
+}
+
+function updateSelCount() {
+  const total = [...selectedClinics].reduce((s,l)=>s+(clinicCounts[l]||0),0);
+  document.getElementById('selCount').textContent = `${selectedClinics.size} clinic${selectedClinics.size!==1?'s':''} · ${total} appointments selected`;
+}
+
+function clearDates() {
+  document.getElementById('dateFrom').value='';
+  document.getElementById('dateTo').value='';
+}
+
+function resetFile() {
+  rawData=[]; fileObj=null;
+  document.getElementById('fileInput').value='';
+  document.getElementById('dropZone').style.display='';
+  document.getElementById('fileInfo').classList.remove('visible');
+  document.getElementById('configPanel').classList.remove('visible');
+  document.getElementById('progressArea').classList.remove('visible');
+  selectedClinics=new Set(Object.keys(CLINIC_MAP));
+}
+
+function setProgress(pct,msg) {
+  document.getElementById('progressBar').style.width=pct+'%';
+  document.getElementById('progressStatus').textContent=msg;
+}
+function sleep(ms) { return new Promise(r=>setTimeout(r,ms)); }
+function showToast(msg,type) {
+  const t=document.getElementById('toast');
+  t.textContent=msg; t.className='toast visible '+(type||'');
+  setTimeout(()=>t.classList.remove('visible'),4000);
+}
+
+async function processFile() {
+  if (!rawData.length) return showToast('No file loaded','err');
+  if (!selectedClinics.size) return showToast('Select at least one clinic','err');
+  const optSameDay=document.getElementById('optSameDay').checked;
+  const optRemoveYes=document.getElementById('optRemoveYes').checked;
+  const optSort=document.getElementById('optSortByLocation').checked;
+  const dateFrom=document.getElementById('dateFrom').value;
+  const dateTo=document.getElementById('dateTo').value;
+
+  document.getElementById('progressArea').classList.add('visible');
+  document.getElementById('progressTitle').textContent='Building your Excel file…';
+  setProgress(5,'Filtering rows…'); await sleep(30);
+
+  const selectedFull=new Set();
+  selectedClinics.forEach(label=>CLINIC_MAP[label].locs.forEach(f=>selectedFull.add(f)));
+
+  let filtered=rawData.filter(row=>{
+    const loc=row['Appointments Location Name']||'';
+    if (!selectedFull.has(loc)) return false;
+    const d=getDateStr(row['Appointments End Date']);
+    if (dateFrom&&d<dateFrom) return false;
+    if (dateTo&&d>dateTo) return false;
+    return true;
+  });
+
+  setProgress(20,'Cleaning confirmed column…'); await sleep(20);
+  if (optRemoveYes) {
+    const key='Appointments Confirmed (Yes / No)';
+    filtered=filtered.filter(row=>String(row[key]).trim().toUpperCase()!=='YES');
+  }
+
+  setProgress(35,'Splitting same-day appointments…'); await sleep(20);
+  const sameDayRows=filtered.filter(r=>getDateStr(r['Appointments End Date'])===todayStr);
+  const otherRows=filtered.filter(r=>getDateStr(r['Appointments End Date'])!==todayStr);
+
+  function sortRows(rows) {
+    if (!optSort) return rows;
+    return [...rows].sort((a,b)=>{
+      const la=a['Appointments Location Name']||'', lb=b['Appointments Location Name']||'';
+      if(la<lb)return -1; if(la>lb)return 1;
+      const da=getDateStr(a['Appointments End Date']), db=getDateStr(b['Appointments End Date']);
+      if(da<db)return -1; if(da>db)return 1;
+      const ta=String(a['Appointments Start Local Tz Time of Day']||''), tb=String(b['Appointments Start Local Tz Time of Day']||'');
+      return ta.localeCompare(tb);
+    });
+  }
+
+  setProgress(50,'Creating workbook…'); await sleep(20);
+  const newWb=XLSX.utils.book_new();
+  const labels=[...selectedClinics];
+  const total=labels.length+(optSameDay?1:0);
+  let done=0;
+
+  if (optSameDay&&sameDayRows.length) {
+    const ws=XLSX.utils.json_to_sheet(sortRows(sameDayRows));
+    styleSheet(ws);
+    XLSX.utils.book_append_sheet(newWb,ws,'SAME DAY');
+    done++;
+    setProgress(50+(done/total)*45,`Created SAME DAY sheet (${sameDayRows.length} rows)…`);
+    await sleep(10);
+  }
+
+  for (const label of labels) {
+    const clinicRows=otherRows.filter(r=>CLINIC_MAP[label].locs.includes(r['Appointments Location Name']));
+    if (!clinicRows.length){done++;continue;}
+    const ws=XLSX.utils.json_to_sheet(sortRows(clinicRows));
+    styleSheet(ws);
+    XLSX.utils.book_append_sheet(newWb,ws,label.substring(0,31));
+    done++;
+    setProgress(50+(done/total)*45,`Created sheet: ${label} (${clinicRows.length} rows)…`);
+    await sleep(8);
+  }
+
+  setProgress(98,'Writing file…'); await sleep(30);
+  const fname=`Palmetto_Calendar_Sorted_${todayStr}.xlsx`;
+  XLSX.writeFile(newWb,fname);
+  setProgress(100,`Done! ${newWb.SheetNames.length} sheets exported.`);
+  document.getElementById('progressTitle').textContent='✅ Export complete!';
+  showToast('✅ '+fname+' downloaded!','ok');
+}
+
+function styleSheet(ws) {
+  if (!ws['!ref']) return;
+  const widths=[14,16,14,12,12,14,32,22,30,30,28,12];
+  ws['!cols']=widths.map(w=>({wch:w}));
+  ws['!freeze']={xSplit:0,ySplit:1};
+}
+
+// ════════════════════════════════════════════════
+// OUTSTANDING APPOINTMENTS
+// ════════════════════════════════════════════════
+const TARGET_CATEGORIES = ['Authorizations','Payer Guideline Reviews','Verifications','Referrals'];
+const CAT_COLORS = {
+  'Authorizations': 'cat-color-auth',
+  'Payer Guideline Reviews': 'cat-color-payer',
+  'Verifications': 'cat-color-verif',
+  'Referrals': 'cat-color-ref',
+};
+
+let outRawData = [], outFileObj = null, outCatCounts = {}, selectedCats = new Set(TARGET_CATEGORIES), outClinicCounts = {}, selectedOutClinics = new Set();
+let outTodayStr = new Date().toISOString().slice(0,10);
+
+const outDropZone = document.getElementById('outDropZone');
+outDropZone.addEventListener('dragover', e=>{e.preventDefault();outDropZone.classList.add('drag-over');});
+outDropZone.addEventListener('dragleave', ()=>outDropZone.classList.remove('drag-over'));
+outDropZone.addEventListener('drop', e=>{e.preventDefault();outDropZone.classList.remove('drag-over');const f=e.dataTransfer.files[0];if(f)loadOutFile(f);});
+outDropZone.addEventListener('click', ()=>document.getElementById('outFileInput').click());
+document.getElementById('outFileInput').addEventListener('change', e=>{if(e.target.files[0])loadOutFile(e.target.files[0]);});
+
+function get5DayRange() {
+  const start = new Date();
+  const end = new Date();
+  end.setDate(end.getDate() + 4);
+  return {
+    from: start.toISOString().slice(0,10),
+    to: end.toISOString().slice(0,10)
+  };
+}
+
+function formatDateDisplay(str) {
+  const d = new Date(str + 'T00:00:00');
+  return d.toLocaleDateString('en-US',{month:'short',day:'numeric',year:'numeric'});
+}
+
+function loadOutFile(f) {
+  outFileObj = f;
+  const detected = parseDateFromFilename(f.name);
+  if (detected) outTodayStr = detected;
+  else outTodayStr = new Date().toISOString().slice(0,10);
+
+  const reader = new FileReader();
+  reader.onload = evt => {
+    try {
+      const wb = XLSX.read(evt.target.result,{type:'array',cellDates:true});
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      outRawData = XLSX.utils.sheet_to_json(ws,{defval:''});
+      buildOutConfig(f);
+    } catch(e) { showToast('❌ Could not read file: '+e.message,'err'); }
+  };
+  reader.readAsArrayBuffer(f);
+}
+
+function buildOutConfig(f) {
+  outCatCounts = {};
+  outClinicCounts = {};
+
+  outRawData.forEach(row => {
+    const cat = String(row['Category']||'').trim();
+    outCatCounts[cat] = (outCatCounts[cat]||0)+1;
+
+    const loc = String(row['Location']||'').trim();
+    outClinicCounts[loc] = (outClinicCounts[loc]||0)+1;
+  });
+
+  const range = get5DayRange();
+  const inRange5 = outRawData.filter(r=>{
+    const d = getOutDateStr(r['Appointment Date']);
+    return d>=range.from && d<=range.to;
+  }).length;
+
+  // Stats
+  const targetCount = TARGET_CATEGORIES.reduce((s,c)=>s+(outCatCounts[c]||0),0);
+  document.getElementById('outSummaryGrid').innerHTML = `
+    <div class="stat-card"><div class="num">${outRawData.length}</div><div class="lbl">Total rows</div></div>
+    <div class="stat-card"><div class="num">${targetCount}</div><div class="lbl">Target categories</div></div>
+    <div class="stat-card"><div class="num">${inRange5}</div><div class="lbl">Next 5 days</div></div>
+    <div class="stat-card"><div class="num">${Object.keys(outClinicCounts).length}</div><div class="lbl">Locations</div></div>
+  `;
+
+  // Category cards
+  selectedCats = new Set(TARGET_CATEGORIES);
+  const catGrid = document.getElementById('categoryGrid');
+  catGrid.innerHTML = '';
+  const allCats = [...new Set([...TARGET_CATEGORIES, ...Object.keys(outCatCounts)])];
+  allCats.forEach(cat => {
+    const cnt = outCatCounts[cat]||0;
+    const isTarget = TARGET_CATEGORIES.includes(cat);
+    const colorClass = CAT_COLORS[cat]||'cat-color-other';
+    const div = document.createElement('div');
+    div.className = 'cat-card' + (isTarget?' selected':'');
+    div.dataset.cat = cat;
+    div.innerHTML = `
+      <div class="cat-dot ${colorClass}"></div>
+      <input type="checkbox" id="catChk_${cat.replace(/\s/g,'_')}" ${isTarget?'checked':''} onchange="toggleCat('${cat}')">
+      <div class="cat-info">
+        <div class="cat-name">${cat}</div>
+        <div class="cat-count">${cnt} records</div>
+      </div>
+    `;
+    div.addEventListener('click', e=>{ if(e.target.tagName!=='INPUT') document.getElementById('catChk_'+cat.replace(/\s/g,'_')).click(); });
+    catGrid.appendChild(div);
+  });
+
+  // Clinic filter
+  selectedOutClinics = new Set(Object.keys(outClinicCounts));
+  const outClinicGrid = document.getElementById('outClinicGrid');
+  outClinicGrid.innerHTML = '';
+  Object.keys(outClinicCounts).sort().forEach(loc => {
+    const cnt = outClinicCounts[loc];
+    const shortLabel = loc.replace('Palmetto Infusion ','');
+    const div = document.createElement('div');
+    div.className = 'clinic-item selected';
+    div.dataset.outloc = loc;
+    div.innerHTML = `
+      <div class="clinic-row">
+        <input type="checkbox" id="outLocChk_${loc.replace(/\s/g,'_')}" checked onchange="toggleOutClinic('${loc}')">
+        <label for="outLocChk_${loc.replace(/\s/g,'_')}">${shortLabel}</label>
+        <span class="count">${cnt}</span>
+      </div>
+    `;
+    div.addEventListener('click', e=>{ if(e.target.tagName!=='INPUT') document.getElementById('outLocChk_'+loc.replace(/\s/g,'_')).click(); });
+    outClinicGrid.appendChild(div);
+  });
+
+  // Date range label
+  document.getElementById('outDateRangeLabel').textContent =
+    `📅 Auto 5-day range: ${formatDateDisplay(range.from)} → ${formatDateDisplay(range.to)}`;
+
+  document.getElementById('outFileNameDisplay').textContent = f.name;
+  document.getElementById('outFileMetaDisplay').textContent = (f.size/1024).toFixed(1)+' KB · '+outRawData.length+' rows';
+  document.getElementById('outFileInfo').classList.add('visible');
+  document.getElementById('outDropZone').style.display='none';
+  document.getElementById('outConfigPanel').classList.add('visible');
+  updateOutSelCount();
+}
+
+function getOutDateStr(val) {
+  if (!val) return '';
+  if (val instanceof Date) return val.toISOString().slice(0,10);
+  if (typeof val==='number') { const d=XLSX.SSF.parse_date_code(val); return `${d.y}-${String(d.m).padStart(2,'0')}-${String(d.d).padStart(2,'0')}`; }
+  if (typeof val==='string') return val.slice(0,10);
+  return '';
+}
+
+function toggleCat(cat) {
+  const key = cat.replace(/\s/g,'_');
+  const chk = document.getElementById('catChk_'+key);
+  const card = document.querySelector(`.cat-card[data-cat="${cat}"]`);
+  if (chk.checked) { selectedCats.add(cat); card.classList.add('selected'); }
+  else { selectedCats.delete(cat); card.classList.remove('selected'); }
+  updateOutSelCount();
+}
+
+function toggleAllCats(state) {
+  document.querySelectorAll('.cat-card').forEach(card => {
+    const cat = card.dataset.cat;
+    const chk = document.getElementById('catChk_'+cat.replace(/\s/g,'_'));
+    if (chk) { chk.checked=state; toggleCat(cat); }
+  });
+}
+
+function toggleOutClinic(loc) {
+  const key = loc.replace(/\s/g,'_');
+  const chk = document.getElementById('outLocChk_'+key);
+  const item = document.querySelector(`.clinic-item[data-outloc="${loc}"]`);
+  if (chk.checked) { selectedOutClinics.add(loc); item.classList.add('selected'); }
+  else { selectedOutClinics.delete(loc); item.classList.remove('selected'); }
+  updateOutSelCount();
+}
+
+function toggleAllOutClinics(state) {
+  Object.keys(outClinicCounts).forEach(loc => {
+    const key = loc.replace(/\s/g,'_');
+    const chk = document.getElementById('outLocChk_'+key);
+    if (chk) { chk.checked=state; toggleOutClinic(loc); }
+  });
+}
+
+function updateOutSelCount() {
+  const catTotal = [...selectedCats].reduce((s,c)=>s+(outCatCounts[c]||0),0);
+  document.getElementById('outSelCount').textContent = `${selectedCats.size} categor${selectedCats.size!==1?'ies':'y'} · ${catTotal} records`;
+}
+
+function clearOutDates() {
+  document.getElementById('outDateFrom').value='';
+  document.getElementById('outDateTo').value='';
+  const range = get5DayRange();
+  document.getElementById('outDateRangeLabel').textContent =
+    `📅 Auto 5-day range: ${formatDateDisplay(range.from)} → ${formatDateDisplay(range.to)}`;
+}
+
+function resetOutFile() {
+  outRawData=[]; outFileObj=null;
+  document.getElementById('outFileInput').value='';
+  document.getElementById('outDropZone').style.display='';
+  document.getElementById('outFileInfo').classList.remove('visible');
+  document.getElementById('outConfigPanel').classList.remove('visible');
+  document.getElementById('outProgressArea').classList.remove('visible');
+  selectedCats=new Set(TARGET_CATEGORIES);
+  selectedOutClinics=new Set();
+}
+
+function setOutProgress(pct,msg) {
+  document.getElementById('outProgressBar').style.width=pct+'%';
+  document.getElementById('outProgressStatus').textContent=msg;
+}
+
+async function processOutstandingFile() {
+  if (!outRawData.length) return showToast('No file loaded','err');
+  if (!selectedCats.size) return showToast('Select at least one category','err');
+
+  const optOneSheet = document.getElementById('outOptOneSheetPerCat').checked;
+  const optSortDate = document.getElementById('outOptSortByDate').checked;
+  const optSummary = document.getElementById('outOptSummarySheet').checked;
+
+  // Determine date range
+  let dateFrom = document.getElementById('outDateFrom').value;
+  let dateTo = document.getElementById('outDateTo').value;
+  if (!dateFrom || !dateTo) {
+    const range = get5DayRange();
+    dateFrom = range.from;
+    dateTo = range.to;
+  }
+
+  document.getElementById('outProgressArea').classList.add('visible');
+  document.getElementById('outProgressTitle').textContent='Building Outstanding Report…';
+  setOutProgress(5,'Filtering rows…'); await sleep(30);
+
+  // Filter by category, clinic, and date range
+  let filtered = outRawData.filter(row => {
+    const cat = String(row['Category']||'').trim();
+    if (!selectedCats.has(cat)) return false;
+    const loc = String(row['Location']||'').trim();
+    if (!selectedOutClinics.has(loc)) return false;
+    const d = getOutDateStr(row['Appointment Date']);
+    if (d < dateFrom || d > dateTo) return false;
+    return true;
+  });
+
+  setOutProgress(25,'Sorting rows…'); await sleep(20);
+
+  function sortOutRows(rows) {
+    if (!optSortDate) return rows;
+    return [...rows].sort((a,b)=>{
+      const da=getOutDateStr(a['Appointment Date']), db=getOutDateStr(b['Appointment Date']);
+      if(da<db)return -1; if(da>db)return 1;
+      const la=String(a['Location']||''), lb=String(b['Location']||'');
+      return la.localeCompare(lb);
+    });
+  }
+
+  setOutProgress(40,'Creating workbook…'); await sleep(20);
+  const newWb = XLSX.utils.book_new();
+  const cats = [...selectedCats];
+
+  // Summary sheet
+  if (optSummary) {
+    const summaryRows = [];
+    summaryRows.push({ 'Report': 'Palmetto Infusion — Outstanding Appointments Report' });
+    summaryRows.push({ 'Report': `Generated: ${new Date().toLocaleString()}` });
+    summaryRows.push({ 'Report': `Date Range: ${formatDateDisplay(dateFrom)} → ${formatDateDisplay(dateTo)}` });
+    summaryRows.push({ 'Report': '' });
+    summaryRows.push({ 'Report': 'Category', 'Count': 'Record Count', 'Locations': 'Locations Included' });
+    cats.forEach(cat => {
+      const catRows = filtered.filter(r=>String(r['Category']||'').trim()===cat);
+      const locs = [...new Set(catRows.map(r=>r['Location']))].join(', ');
+      summaryRows.push({ 'Report': cat, 'Count': catRows.length, 'Locations': locs });
+    });
+    summaryRows.push({ 'Report': '', 'Count': '', 'Locations': '' });
+    summaryRows.push({ 'Report': 'TOTAL', 'Count': filtered.length, 'Locations': '' });
+
+    const ws = XLSX.utils.json_to_sheet(summaryRows);
+    ws['!cols'] = [{wch:40},{wch:15},{wch:80}];
+    XLSX.utils.book_append_sheet(newWb, ws, 'SUMMARY');
+    setOutProgress(55,'Created summary sheet…'); await sleep(10);
+  }
+
+  let done = 0;
+  if (optOneSheet) {
+    // One sheet per category
+    for (const cat of cats) {
+      const catRows = filtered.filter(r=>String(r['Category']||'').trim()===cat);
+      if (!catRows.length){done++;continue;}
+      const ws = XLSX.utils.json_to_sheet(sortOutRows(catRows));
+      styleOutSheet(ws);
+      const sheetName = cat.substring(0,31);
+      XLSX.utils.book_append_sheet(newWb, ws, sheetName);
+      done++;
+      setOutProgress(55+(done/cats.length)*40,`Created: ${cat} (${catRows.length} rows)…`);
+      await sleep(8);
+    }
+  } else {
+    // All in one sheet
+    const ws = XLSX.utils.json_to_sheet(sortOutRows(filtered));
+    styleOutSheet(ws);
+    XLSX.utils.book_append_sheet(newWb, ws, 'All Categories');
+    setOutProgress(90,'Created combined sheet…');
+  }
+
+  setOutProgress(98,'Writing file…'); await sleep(30);
+  const dateLabel = dateFrom.replace(/-/g,'').slice(4) + '_to_' + dateTo.replace(/-/g,'').slice(4);
+  const fname = `Palmetto_Outstanding_${dateFrom}_to_${dateTo}.xlsx`;
+  XLSX.writeFile(newWb, fname);
+  setOutProgress(100,`Done! ${newWb.SheetNames.length} sheets exported.`);
+  document.getElementById('outProgressTitle').textContent='✅ Export complete!';
+  showToast('✅ '+fname+' downloaded!','ok');
+}
+
+function styleOutSheet(ws) {
+  if (!ws['!ref']) return;
+  ws['!cols'] = [{wch:30},{wch:14},{wch:12},{wch:24},{wch:36},{wch:14},{wch:22},{wch:24},{wch:20},{wch:50}];
+  ws['!freeze'] = {xSplit:0,ySplit:1};
+}
+
+// ════════════════════════════════════════════════
+// MANAGE CLINICS TAB
+// ════════════════════════════════════════════════
+let extraNamesCount = 0;
+
+function addExtraName() {
+  extraNamesCount++;
+  const container = document.getElementById('extraNamesContainer');
+  const div = document.createElement('div');
+  div.className = 'form-group';
+  div.style.minWidth = '100%';
+  div.id = 'extraName_'+extraNamesCount;
+  div.innerHTML = `
+    <label>Additional Full Location Name #${extraNamesCount}</label>
+    <div style="display:flex;gap:8px">
+      <input type="text" id="extraNameInput_${extraNamesCount}" placeholder="e.g. Palmetto Infusion North Greenville" maxlength="80" style="flex:1">
+      <button class="btn danger sm" onclick="document.getElementById('extraName_${extraNamesCount}').remove()">✕</button>
+    </div>
+  `;
+  container.appendChild(div);
+}
+
+function addNewClinic() {
+  const label = document.getElementById('newClinicLabel').value.trim();
+  const city = document.getElementById('newClinicCity').value.trim();
+  const full = document.getElementById('newClinicFull').value.trim();
+
+  if (!label) return showToast('Short label is required','err');
+  if (!city) return showToast('City/State is required','err');
+  if (!full) return showToast('Full location name is required','err');
+  if (CLINIC_MAP[label]) return showToast(`"${label}" already exists. Remove it first to re-add.`,'err');
+
+  const locs = [full];
+  for (let i=1; i<=extraNamesCount; i++) {
+    const el = document.getElementById('extraNameInput_'+i);
+    if (el && el.value.trim()) locs.push(el.value.trim());
+  }
+
+  CLINIC_MAP[label] = { city, locs };
+  saveClinicMap();
+  renderManageClinicList();
+  showToast(`✅ "${label}" added successfully!`,'ok');
+
+  // Clear form
+  document.getElementById('newClinicLabel').value='';
+  document.getElementById('newClinicCity').value='';
+  document.getElementById('newClinicFull').value='';
+  document.getElementById('extraNamesContainer').innerHTML='';
+  extraNamesCount=0;
+}
+
+function removeClinic(label) {
+  if (!confirm(`Remove "${label}" (${CLINIC_MAP[label]?.city}) from the clinic list?\n\nThis cannot be undone unless you re-add it.`)) return;
+  delete CLINIC_MAP[label];
+  saveClinicMap();
+  renderManageClinicList();
+  showToast(`"${label}" removed.`,'ok');
+}
+
+function renderManageClinicList() {
+  const list = document.getElementById('manageClinicsTable');
+  const keys = Object.keys(CLINIC_MAP).sort();
+  document.getElementById('clinicCountLabel').textContent = keys.length + ' branches';
+  list.innerHTML = '';
+  keys.forEach(label => {
+    const v = CLINIC_MAP[label];
+    const div = document.createElement('div');
+    div.className = 'manage-clinic-row';
+    div.innerHTML = `
+      <div style="flex:1">
+        <div class="mcr-label">${label}</div>
+        <div class="mcr-city">📍 ${v.city}</div>
+        <div class="mcr-full">📄 ${v.locs.join(' · ')}</div>
+      </div>
+      <button title="Remove clinic" onclick="removeClinic('${label.replace(/'/g,"\\'")}')">🗑️</button>
+    `;
+    list.appendChild(div);
+  });
+}
+
+function exportClinicConfig() {
+  const blob = new Blob([JSON.stringify(CLINIC_MAP, null, 2)], {type:'application/json'});
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href=url; a.download='palmetto_clinics_config.json'; a.click();
+  URL.revokeObjectURL(url);
+  showToast('✅ Clinic config exported!','ok');
+}
+
+function importClinicConfig(input) {
+  const f = input.files[0];
+  if (!f) return;
+  const reader = new FileReader();
+  reader.onload = evt => {
+    try {
+      const imported = JSON.parse(evt.target.result);
+      // Validate structure
+      let valid = true;
+      Object.entries(imported).forEach(([k,v])=>{
+        if (!v.city || !Array.isArray(v.locs)) valid=false;
+      });
+      if (!valid) return showToast('❌ Invalid config file format','err');
+      if (!confirm(`Import ${Object.keys(imported).length} clinics? This will REPLACE your current clinic list.`)) return;
+      CLINIC_MAP = imported;
+      saveClinicMap();
+      renderManageClinicList();
+      showToast(`✅ Imported ${Object.keys(imported).length} clinics!`,'ok');
+    } catch(e) { showToast('❌ Could not parse JSON: '+e.message,'err'); }
+  };
+  reader.readAsText(f);
+  input.value='';
+}
+
+// Init
+renderManageClinicList();
+</script>
+</body>
+</html>
